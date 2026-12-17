@@ -107,9 +107,9 @@ jobs:
               // نحدّث أفضل نتيجة كل مرة نرجع فيها لهذه الشاشة
               override fun onResume() {
                   super.onResume()
-                  val best = getSharedPreferences("quiz", Context.MODE_PRIVATE).getInt("best", -1)
+                  val best = getSharedPreferences("quiz", Context.MODE_PRIVATE).getInt("best_v2", -1)
                   bestScoreText.text = if (best >= 0) {
-                      "🏆 أفضل نتيجة: $best من ${QuestionBank.all.size}"
+                      "🏆 أفضل نتيجة: $best إجابة صحيحة"
                   } else {
                       "لم تلعب بعد، ابدأ الآن!"
                   }
@@ -120,30 +120,98 @@ jobs:
           cat > 'app/src/main/java/com/example/quizapp/Question.kt' <<'QUIZEOF'
           package com.example.quizapp
 
-          /** سؤال واحد: النص + أربع إجابات + رقم الإجابة الصحيحة (يبدأ من 0). */
+          /** سؤال واحد: النص + أربع إجابات + رقم الإجابة الصحيحة (يبدأ من 0) + معلومة تظهر بعد الإجابة. */
           data class Question(
               val text: String,
               val options: List<String>,
-              val correctIndex: Int
+              val correctIndex: Int,
+              val info: String
           )
 
           /**
            * ✏️ هنا تعدّل الأسئلة! أضف سؤالاً جديداً بنسخ سطر Question(...) وتغيير النص.
            * correctIndex: 0 = الإجابة الأولى، 1 = الثانية، 2 = الثالثة، 3 = الرابعة.
+           * info: معلومة إضافية تظهر للمستخدم بعد كل إجابة.
            */
           object QuestionBank {
               val all = listOf(
-                  Question("ما هي عاصمة العراق؟", listOf("بغداد", "البصرة", "الموصل", "أربيل"), 0),
-                  Question("كم عدد كواكب المجموعة الشمسية؟", listOf("7", "8", "9", "10"), 1),
-                  Question("ما هو أكبر محيط في العالم؟", listOf("الأطلسي", "الهندي", "المتجمد الشمالي", "الهادئ"), 3),
-                  Question("ما هو الكوكب الأحمر؟", listOf("المريخ", "الزهرة", "المشتري", "عطارد"), 0),
-                  Question("كم عدد أيام الأسبوع؟", listOf("5", "6", "7", "8"), 2),
-                  Question("ما هو أطول نهر في العالم؟", listOf("دجلة", "النيل", "الفرات", "الأمازون"), 1),
-                  Question("أي غاز يتنفسه الإنسان ليعيش؟", listOf("الأكسجين", "الهيدروجين", "النيتروجين", "الهيليوم"), 0),
-                  Question("كم يساوي ١٢ × ١٢؟", listOf("124", "132", "144", "154"), 2),
-                  Question("ما هي أكبر قارة في العالم من حيث المساحة؟", listOf("أفريقيا", "آسيا", "أوروبا", "أمريكا الشمالية"), 1),
-                  Question("ما هو العنصر الكيميائي الذي رمزه H₂O؟", listOf("الماء", "الملح", "الحديد", "الذهب"), 0)
+                  Question("ما هي عاصمة العراق؟", listOf("بغداد", "البصرة", "الموصل", "أربيل"), 0,
+                      "تأسست بغداد عام 762م على يد الخليفة العباسي أبي جعفر المنصور."),
+                  Question("كم عدد كواكب المجموعة الشمسية؟", listOf("7", "8", "9", "10"), 1,
+                      "استُبعد بلوتو من الكواكب عام 2006 وصُنّف كوكباً قزماً."),
+                  Question("ما هو أكبر محيط في العالم؟", listOf("الأطلسي", "الهندي", "المتجمد الشمالي", "الهادئ"), 3,
+                      "يغطي المحيط الهادئ نحو ثلث مساحة سطح الأرض."),
+                  Question("ما هو الكوكب الأحمر؟", listOf("المريخ", "الزهرة", "المشتري", "عطارد"), 0,
+                      "لونه الأحمر سببه أكسيد الحديد (الصدأ) على سطحه."),
+                  Question("كم عدد أيام الأسبوع؟", listOf("5", "6", "7", "8"), 2,
+                      "يُعتقد أن فكرة الأسبوع بسبعة أيام ترجع إلى حضارة بابل القديمة."),
+                  Question("ما هو أطول نهر في العالم؟", listOf("دجلة", "النيل", "الفرات", "الأمازون"), 1,
+                      "يبلغ طول النيل نحو 6650 كم، وبعض القياسات الحديثة تنافسه بنهر الأمازون."),
+                  Question("أي غاز يتنفسه الإنسان ليعيش؟", listOf("الأكسجين", "الهيدروجين", "النيتروجين", "الهيليوم"), 0,
+                      "يشكل الأكسجين نحو 21% من الهواء الجوي."),
+                  Question("كم يساوي ١٢ × ١٢؟", listOf("124", "132", "144", "154"), 2,
+                      "العدد 144 يُسمى أيضاً (الغروس) وهو اثنتا عشرة دستة."),
+                  Question("ما هي أكبر قارة في العالم من حيث المساحة؟", listOf("أفريقيا", "آسيا", "أوروبا", "أمريكا الشمالية"), 1,
+                      "تضم آسيا أكثر من نصف سكان العالم."),
+                  Question("ما هو المركب الكيميائي الذي صيغته H₂O؟", listOf("الماء", "الملح", "الحديد", "الذهب"), 0,
+                      "يتكون جزيء الماء من ذرتي هيدروجين وذرة أكسجين."),
+                  Question("كم عدد قارات العالم؟", listOf("5", "6", "7", "8"), 2,
+                      "القارات: آسيا، أفريقيا، أمريكا الشمالية، أمريكا الجنوبية، أنتاركتيكا، أوروبا، أستراليا."),
+                  Question("ما هو أسرع حيوان بري؟", listOf("الأسد", "الفهد", "الحصان", "النمر"), 1,
+                      "يصل الفهد إلى نحو 100 كم/ساعة في المسافات القصيرة."),
+                  Question("ما هي عاصمة اليابان؟", listOf("بكين", "سيول", "طوكيو", "بانكوك"), 2,
+                      "طوكيو من أكبر مدن العالم من حيث عدد السكان."),
+                  Question("ما هو أصغر كوكب في المجموعة الشمسية؟", listOf("المريخ", "عطارد", "الزهرة", "نبتون"), 1,
+                      "عطارد هو أيضاً أقرب الكواكب إلى الشمس."),
+                  Question("كم عدد ألوان قوس قزح؟", listOf("5", "6", "7", "8"), 2,
+                      "ألوانه: أحمر، برتقالي، أصفر، أخضر، أزرق، نيلي، بنفسجي."),
+                  Question("من الذي اخترع الهاتف؟", listOf("توماس إديسون", "ألكسندر غراهام بل", "نيكولا تيسلا", "إسحاق نيوتن"), 1,
+                      "حصل بل على براءة اختراع الهاتف عام 1876."),
+                  Question("ما هو أكبر حيوان في العالم؟", listOf("الفيل الأفريقي", "الحوت الأزرق", "القرش الأبيض", "الزرافة"), 1,
+                      "يصل طول الحوت الأزرق إلى نحو 30 متراً."),
+                  Question("ما هي أعلى قمة جبلية في العالم؟", listOf("كي 2", "إيفرست", "كليمنجارو", "مونت بلان"), 1,
+                      "يبلغ ارتفاع قمة إيفرست نحو 8849 متراً فوق سطح البحر."),
+                  Question("كم عدد عظام جسم الإنسان البالغ؟", listOf("106", "206", "306", "406"), 1,
+                      "يولد الطفل بأكثر من 270 عظمة، وتلتحم بعضها مع النمو."),
+                  Question("ما هي عاصمة مصر؟", listOf("الإسكندرية", "القاهرة", "الأقصر", "أسوان"), 1,
+                      "تقع القاهرة على ضفاف نهر النيل."),
+                  Question("أي عضو في الجسم يضخ الدم؟", listOf("الكبد", "الرئتان", "القلب", "الكلية"), 2,
+                      "ينبض القلب نحو 100 ألف مرة في اليوم."),
+                  Question("ما هي أكبر دولة في العالم من حيث المساحة؟", listOf("الصين", "كندا", "روسيا", "الولايات المتحدة"), 2,
+                      "تمتد روسيا على أكثر من 17 مليون كم²."),
+                  Question("كم عدد أركان الإسلام؟", listOf("4", "5", "6", "7"), 1,
+                      "الشهادتان، الصلاة، الزكاة، صوم رمضان، حج البيت."),
+                  Question("ما هي عاصمة المملكة العربية السعودية؟", listOf("جدة", "مكة المكرمة", "الرياض", "الدمام"), 2,
+                      "الرياض هي أكبر مدن المملكة وعاصمتها."),
+                  Question("أي حيوان يُلقّب بسفينة الصحراء؟", listOf("الحصان", "الجمل", "الحمار", "الفيل"), 1,
+                      "يخزّن الجمل الدهون في سنامه، وليس الماء."),
+                  Question("ما هي أكبر دولة عربية من حيث المساحة؟", listOf("السعودية", "السودان", "الجزائر", "ليبيا"), 2,
+                      "الجزائر هي أيضاً أكبر دولة في قارة أفريقيا مساحةً."),
+                  Question("ما وحدة قياس القوة في النظام الدولي؟", listOf("جول", "نيوتن", "واط", "باسكال"), 1,
+                      "سُميت الوحدة تكريماً للعالم إسحاق نيوتن."),
+                  Question("ما هي أصغر وحدة بناء في الكائن الحي؟", listOf("النسيج", "الخلية", "العضو", "الجهاز"), 1,
+                      "اكتشف روبرت هوك الخلايا لأول مرة عام 1665."),
+                  Question("ما هو أكبر كوكب في المجموعة الشمسية؟", listOf("زحل", "المشتري", "نبتون", "أورانوس"), 1,
+                      "يتسع المشتري لأكثر من 1300 كوكب بحجم الأرض.")
               )
+
+              /** سؤال حساب يُولَّد عشوائياً في كل مرة، لذلك لا تنتهي الأسئلة أبداً. */
+              fun math(): Question {
+                  val a = (2..20).random()
+                  val b = (2..12).random()
+                  val (text, ans) = when ((0..2).random()) {
+                      0 -> "كم يساوي $a + $b؟" to (a + b)
+                      1 -> "كم يساوي ${a + b} − $b؟" to a
+                      else -> "كم يساوي $a × $b؟" to (a * b)
+                  }
+                  val opts = mutableSetOf(ans)
+                  while (opts.size < 4) {
+                      val d = (1..10).random()
+                      opts.add(if ((0..1).random() == 0) ans + d else maxOf(0, ans - d))
+                  }
+                  val list = opts.toList().shuffled()
+                  return Question(text, list.map { it.toString() }, list.indexOf(ans), "الناتج الصحيح هو $ans")
+              }
           }
           QUIZEOF
           mkdir -p "$(dirname 'app/src/main/java/com/example/quizapp/QuizActivity.kt')"
@@ -161,10 +229,18 @@ jobs:
           import androidx.core.content.ContextCompat
           import com.google.android.material.button.MaterialButton
 
+          /**
+           * وضع الأسئلة التي لا تنتهي:
+           * - الأسئلة تُخلط وتُعرض كلها، وعند انتهائها يُعاد خلطها من جديد.
+           * - كل سؤال رابع يُولَّد تلقائياً (حساب)، فلا ينفد الاختبار أبداً.
+           * - يتوقف الاختبار فقط عندما يضغط المستخدم "إنهاء الاختبار".
+           */
           class QuizActivity : AppCompatActivity() {
 
-              private lateinit var questions: List<Question>
-              private var index = 0
+              private lateinit var current: Question
+              private val queue = ArrayDeque<Question>()
+              private var number = 0      // رقم السؤال الحالي
+              private var asked = 0       // عدد الأسئلة التي تمت الإجابة عنها
               private var score = 0
               private var answered = false
 
@@ -198,10 +274,13 @@ jobs:
                       findViewById(R.id.option4)
                   )
 
+                  progressBar.visibility = View.GONE
+
                   optionButtons.forEachIndexed { i, button ->
                       button.setOnClickListener { onOptionChosen(i) }
                   }
-                  nextButton.setOnClickListener { goNext() }
+                  nextButton.setOnClickListener { showQuestion() }
+                  findViewById<View>(R.id.finishButton).setOnClickListener { showResult() }
                   findViewById<View>(R.id.playAgainButton).setOnClickListener { startQuiz() }
                   findViewById<View>(R.id.homeButton).setOnClickListener { finish() }
 
@@ -209,24 +288,30 @@ jobs:
               }
 
               private fun startQuiz() {
-                  questions = QuestionBank.all.shuffled()
-                  index = 0
+                  queue.clear()
+                  number = 0
+                  asked = 0
                   score = 0
                   resultLayout.visibility = View.GONE
                   questionLayout.visibility = View.VISIBLE
                   showQuestion()
               }
 
+              private fun takeQuestion(): Question {
+                  if (number % 4 == 0) return QuestionBank.math()
+                  if (queue.isEmpty()) queue.addAll(QuestionBank.all.shuffled())
+                  return queue.removeFirst()
+              }
+
               private fun showQuestion() {
-                  val q = questions[index]
+                  number++
+                  current = takeQuestion()
                   answered = false
 
-                  progressText.text = "السؤال ${index + 1} من ${questions.size}"
-                  progressBar.max = questions.size
-                  progressBar.progress = index + 1
-                  questionText.text = q.text
+                  progressText.text = "السؤال $number  •  الصحيحة: $score"
+                  questionText.text = current.text
 
-                  shuffled = q.options.mapIndexed { i, s -> s to (i == q.correctIndex) }.shuffled()
+                  shuffled = current.options.mapIndexed { i, s -> s to (i == current.correctIndex) }.shuffled()
                   optionButtons.forEachIndexed { i, button ->
                       button.text = shuffled[i].first
                       button.isEnabled = true
@@ -240,6 +325,7 @@ jobs:
               private fun onOptionChosen(chosen: Int) {
                   if (answered) return
                   answered = true
+                  asked++
 
                   val green = ContextCompat.getColor(this, R.color.correct)
                   val red = ContextCompat.getColor(this, R.color.wrong)
@@ -249,39 +335,30 @@ jobs:
 
                   if (chosen == correctPos) {
                       score++
-                      feedbackText.text = "✅ إجابة صحيحة!"
+                      feedbackText.text = "✅ إجابة صحيحة!\n💡 ${current.info}"
                       feedbackText.setTextColor(green)
                   } else {
                       styleOption(optionButtons[chosen], red, Color.WHITE)
-                      feedbackText.text = "❌ إجابة خاطئة"
+                      feedbackText.text = "❌ إجابة خاطئة\n💡 ${current.info}"
                       feedbackText.setTextColor(red)
                   }
 
-                  nextButton.text = getString(
-                      if (index == questions.lastIndex) R.string.finish else R.string.next
-                  )
+                  progressText.text = "السؤال $number  •  الصحيحة: $score"
+                  nextButton.text = getString(R.string.next)
                   nextButton.visibility = View.VISIBLE
               }
 
-              private fun goNext() {
-                  if (index < questions.lastIndex) {
-                      index++
-                      showQuestion()
-                  } else {
-                      showResult()
-                  }
-              }
-
               private fun showResult() {
-                  val total = questions.size
+                  val total = asked
                   val prefs = getSharedPreferences("quiz", Context.MODE_PRIVATE)
-                  val oldBest = prefs.getInt("best", -1)
-                  if (score > oldBest) prefs.edit().putInt("best", score).apply()
+                  val oldBest = prefs.getInt("best_v2", -1)
+                  if (score > oldBest) prefs.edit().putInt("best_v2", score).apply()
                   val best = maxOf(score, oldBest)
 
-                  val ratio = score.toDouble() / total
+                  val ratio = if (total == 0) 0.0 else score.toDouble() / total
                   val (emoji, message) = when {
-                      ratio == 1.0 -> "🏆" to "ممتاز! علامة كاملة"
+                      total == 0 -> "🙂" to "لم تجب عن أي سؤال بعد"
+                      ratio == 1.0 -> "🏆" to "ممتاز! كل إجاباتك صحيحة"
                       ratio >= 0.7 -> "🎉" to "أحسنت! نتيجة رائعة"
                       ratio >= 0.4 -> "👍" to "جيد، حاول مرة أخرى لتتحسن"
                       else -> "💪" to "لا بأس، التكرار يصنع الإتقان"
@@ -290,7 +367,7 @@ jobs:
                   findViewById<TextView>(R.id.resultEmoji).text = emoji
                   findViewById<TextView>(R.id.resultScore).text = "نتيجتك: $score من $total"
                   findViewById<TextView>(R.id.resultMessage).text = message
-                  findViewById<TextView>(R.id.resultBest).text = "أفضل نتيجة: $best من $total"
+                  findViewById<TextView>(R.id.resultBest).text = "أفضل نتيجة: $best إجابة صحيحة"
 
                   questionLayout.visibility = View.GONE
                   resultLayout.visibility = View.VISIBLE
@@ -491,6 +568,16 @@ jobs:
                           android:textSize="18sp"
                           android:visibility="invisible"
                           app:cornerRadius="14dp" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/finishButton"
+                          style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                          android:layout_width="match_parent"
+                          android:layout_height="56dp"
+                          android:layout_marginTop="10dp"
+                          android:text="@string/finish_quiz"
+                          android:textSize="16sp"
+                          app:cornerRadius="14dp" />
                   </LinearLayout>
 
                   <!-- شاشة النتيجة -->
@@ -579,10 +666,11 @@ jobs:
           <resources>
               <string name="app_name">اختبر معلوماتك</string>
               <string name="home_title">اختبر معلوماتك</string>
-              <string name="home_subtitle">أسئلة ثقافة عامة، اختر الإجابة الصحيحة وتحدَّ نفسك!</string>
+              <string name="home_subtitle">أسئلة لا تنتهي مع معلومة مفيدة بعد كل إجابة، تحدَّ نفسك!</string>
               <string name="start_quiz">ابدأ الاختبار</string>
               <string name="next">السؤال التالي</string>
               <string name="finish">عرض النتيجة</string>
+              <string name="finish_quiz">إنهاء الاختبار</string>
               <string name="play_again">إعادة الاختبار</string>
               <string name="back_home">الصفحة الرئيسية</string>
           </resources>
