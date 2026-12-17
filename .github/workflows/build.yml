@@ -1,0 +1,650 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create project files
+        run: |
+          mkdir -p "$(dirname 'app/build.gradle.kts')"
+          cat > 'app/build.gradle.kts' <<'QUIZEOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.example.quizapp"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.example.quizapp"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+          }
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/AndroidManifest.xml')"
+          cat > 'app/src/main/AndroidManifest.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.QuizApp">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".QuizActivity"
+                      android:exported="false" />
+              </application>
+
+          </manifest>
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/java/com/example/quizapp/MainActivity.kt')"
+          cat > 'app/src/main/java/com/example/quizapp/MainActivity.kt' <<'QUIZEOF'
+          package com.example.quizapp
+
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Bundle
+          import android.widget.Button
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+
+          class MainActivity : AppCompatActivity() {
+
+              private lateinit var bestScoreText: TextView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  bestScoreText = findViewById(R.id.bestScoreText)
+                  findViewById<Button>(R.id.startButton).setOnClickListener {
+                      startActivity(Intent(this, QuizActivity::class.java))
+                  }
+              }
+
+              // نحدّث أفضل نتيجة كل مرة نرجع فيها لهذه الشاشة
+              override fun onResume() {
+                  super.onResume()
+                  val best = getSharedPreferences("quiz", Context.MODE_PRIVATE).getInt("best", -1)
+                  bestScoreText.text = if (best >= 0) {
+                      "🏆 أفضل نتيجة: $best من ${QuestionBank.all.size}"
+                  } else {
+                      "لم تلعب بعد، ابدأ الآن!"
+                  }
+              }
+          }
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/java/com/example/quizapp/Question.kt')"
+          cat > 'app/src/main/java/com/example/quizapp/Question.kt' <<'QUIZEOF'
+          package com.example.quizapp
+
+          /** سؤال واحد: النص + أربع إجابات + رقم الإجابة الصحيحة (يبدأ من 0). */
+          data class Question(
+              val text: String,
+              val options: List<String>,
+              val correctIndex: Int
+          )
+
+          /**
+           * ✏️ هنا تعدّل الأسئلة! أضف سؤالاً جديداً بنسخ سطر Question(...) وتغيير النص.
+           * correctIndex: 0 = الإجابة الأولى، 1 = الثانية، 2 = الثالثة، 3 = الرابعة.
+           */
+          object QuestionBank {
+              val all = listOf(
+                  Question("ما هي عاصمة العراق؟", listOf("بغداد", "البصرة", "الموصل", "أربيل"), 0),
+                  Question("كم عدد كواكب المجموعة الشمسية؟", listOf("7", "8", "9", "10"), 1),
+                  Question("ما هو أكبر محيط في العالم؟", listOf("الأطلسي", "الهندي", "المتجمد الشمالي", "الهادئ"), 3),
+                  Question("ما هو الكوكب الأحمر؟", listOf("المريخ", "الزهرة", "المشتري", "عطارد"), 0),
+                  Question("كم عدد أيام الأسبوع؟", listOf("5", "6", "7", "8"), 2),
+                  Question("ما هو أطول نهر في العالم؟", listOf("دجلة", "النيل", "الفرات", "الأمازون"), 1),
+                  Question("أي غاز يتنفسه الإنسان ليعيش؟", listOf("الأكسجين", "الهيدروجين", "النيتروجين", "الهيليوم"), 0),
+                  Question("كم يساوي ١٢ × ١٢؟", listOf("124", "132", "144", "154"), 2),
+                  Question("ما هي أكبر قارة في العالم من حيث المساحة؟", listOf("أفريقيا", "آسيا", "أوروبا", "أمريكا الشمالية"), 1),
+                  Question("ما هو العنصر الكيميائي الذي رمزه H₂O؟", listOf("الماء", "الملح", "الحديد", "الذهب"), 0)
+              )
+          }
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/java/com/example/quizapp/QuizActivity.kt')"
+          cat > 'app/src/main/java/com/example/quizapp/QuizActivity.kt' <<'QUIZEOF'
+          package com.example.quizapp
+
+          import android.content.Context
+          import android.content.res.ColorStateList
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.view.View
+          import android.widget.ProgressBar
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+          import com.google.android.material.button.MaterialButton
+
+          class QuizActivity : AppCompatActivity() {
+
+              private lateinit var questions: List<Question>
+              private var index = 0
+              private var score = 0
+              private var answered = false
+
+              // الإجابات بعد الخلط: نص + هل هي صحيحة
+              private var shuffled: List<Pair<String, Boolean>> = emptyList()
+
+              private lateinit var questionLayout: View
+              private lateinit var resultLayout: View
+              private lateinit var progressText: TextView
+              private lateinit var progressBar: ProgressBar
+              private lateinit var questionText: TextView
+              private lateinit var feedbackText: TextView
+              private lateinit var nextButton: MaterialButton
+              private lateinit var optionButtons: List<MaterialButton>
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_quiz)
+
+                  questionLayout = findViewById(R.id.questionLayout)
+                  resultLayout = findViewById(R.id.resultLayout)
+                  progressText = findViewById(R.id.progressText)
+                  progressBar = findViewById(R.id.progressBar)
+                  questionText = findViewById(R.id.questionText)
+                  feedbackText = findViewById(R.id.feedbackText)
+                  nextButton = findViewById(R.id.nextButton)
+                  optionButtons = listOf(
+                      findViewById(R.id.option1),
+                      findViewById(R.id.option2),
+                      findViewById(R.id.option3),
+                      findViewById(R.id.option4)
+                  )
+
+                  optionButtons.forEachIndexed { i, button ->
+                      button.setOnClickListener { onOptionChosen(i) }
+                  }
+                  nextButton.setOnClickListener { goNext() }
+                  findViewById<View>(R.id.playAgainButton).setOnClickListener { startQuiz() }
+                  findViewById<View>(R.id.homeButton).setOnClickListener { finish() }
+
+                  startQuiz()
+              }
+
+              private fun startQuiz() {
+                  questions = QuestionBank.all.shuffled()
+                  index = 0
+                  score = 0
+                  resultLayout.visibility = View.GONE
+                  questionLayout.visibility = View.VISIBLE
+                  showQuestion()
+              }
+
+              private fun showQuestion() {
+                  val q = questions[index]
+                  answered = false
+
+                  progressText.text = "السؤال ${index + 1} من ${questions.size}"
+                  progressBar.max = questions.size
+                  progressBar.progress = index + 1
+                  questionText.text = q.text
+
+                  shuffled = q.options.mapIndexed { i, s -> s to (i == q.correctIndex) }.shuffled()
+                  optionButtons.forEachIndexed { i, button ->
+                      button.text = shuffled[i].first
+                      button.isEnabled = true
+                      styleOption(button, Color.WHITE, ContextCompat.getColor(this, R.color.text_dark))
+                  }
+
+                  feedbackText.text = ""
+                  nextButton.visibility = View.INVISIBLE
+              }
+
+              private fun onOptionChosen(chosen: Int) {
+                  if (answered) return
+                  answered = true
+
+                  val green = ContextCompat.getColor(this, R.color.correct)
+                  val red = ContextCompat.getColor(this, R.color.wrong)
+
+                  val correctPos = shuffled.indexOfFirst { it.second }
+                  styleOption(optionButtons[correctPos], green, Color.WHITE)
+
+                  if (chosen == correctPos) {
+                      score++
+                      feedbackText.text = "✅ إجابة صحيحة!"
+                      feedbackText.setTextColor(green)
+                  } else {
+                      styleOption(optionButtons[chosen], red, Color.WHITE)
+                      feedbackText.text = "❌ إجابة خاطئة"
+                      feedbackText.setTextColor(red)
+                  }
+
+                  nextButton.text = getString(
+                      if (index == questions.lastIndex) R.string.finish else R.string.next
+                  )
+                  nextButton.visibility = View.VISIBLE
+              }
+
+              private fun goNext() {
+                  if (index < questions.lastIndex) {
+                      index++
+                      showQuestion()
+                  } else {
+                      showResult()
+                  }
+              }
+
+              private fun showResult() {
+                  val total = questions.size
+                  val prefs = getSharedPreferences("quiz", Context.MODE_PRIVATE)
+                  val oldBest = prefs.getInt("best", -1)
+                  if (score > oldBest) prefs.edit().putInt("best", score).apply()
+                  val best = maxOf(score, oldBest)
+
+                  val ratio = score.toDouble() / total
+                  val (emoji, message) = when {
+                      ratio == 1.0 -> "🏆" to "ممتاز! علامة كاملة"
+                      ratio >= 0.7 -> "🎉" to "أحسنت! نتيجة رائعة"
+                      ratio >= 0.4 -> "👍" to "جيد، حاول مرة أخرى لتتحسن"
+                      else -> "💪" to "لا بأس، التكرار يصنع الإتقان"
+                  }
+
+                  findViewById<TextView>(R.id.resultEmoji).text = emoji
+                  findViewById<TextView>(R.id.resultScore).text = "نتيجتك: $score من $total"
+                  findViewById<TextView>(R.id.resultMessage).text = message
+                  findViewById<TextView>(R.id.resultBest).text = "أفضل نتيجة: $best من $total"
+
+                  questionLayout.visibility = View.GONE
+                  resultLayout.visibility = View.VISIBLE
+              }
+
+              private fun styleOption(button: MaterialButton, bg: Int, textColor: Int) {
+                  button.backgroundTintList = ColorStateList.valueOf(bg)
+                  button.setTextColor(textColor)
+                  button.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.primary))
+                  button.strokeWidth = 3
+              }
+          }
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_launcher.xml')"
+          cat > 'app/src/main/res/drawable/ic_launcher.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#00796B"
+                  android:pathData="M24,0 H84 A24,24 0 0 1 108,24 V84 A24,24 0 0 1 84,108 H24 A24,24 0 0 1 0,84 V24 A24,24 0 0 1 24,0 Z" />
+              <path
+                  android:pathData="M30,56 L46,72 L78,38"
+                  android:strokeWidth="9"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeLineCap="round"
+                  android:strokeLineJoin="round" />
+          </vector>
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/res/layout/activity_main.xml')"
+          cat > 'app/src/main/res/layout/activity_main.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:layoutDirection="rtl"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:padding="28dp"
+              android:background="@color/background">
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="🎓"
+                  android:textSize="72sp" />
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="12dp"
+                  android:text="@string/home_title"
+                  android:textColor="@color/primary_dark"
+                  android:textSize="30sp"
+                  android:textStyle="bold" />
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="12dp"
+                  android:gravity="center"
+                  android:text="@string/home_subtitle"
+                  android:textColor="@color/text_soft"
+                  android:textSize="16sp" />
+
+              <TextView
+                  android:id="@+id/bestScoreText"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="28dp"
+                  android:textColor="@color/text_dark"
+                  android:textSize="18sp" />
+
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/startButton"
+                  android:layout_width="match_parent"
+                  android:layout_height="64dp"
+                  android:layout_marginTop="32dp"
+                  android:text="@string/start_quiz"
+                  android:textSize="20sp"
+                  app:cornerRadius="16dp"
+                  xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+          </LinearLayout>
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/res/layout/activity_quiz.xml')"
+          cat > 'app/src/main/res/layout/activity_quiz.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:app="http://schemas.android.com/apk/res-auto"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:layoutDirection="rtl"
+              android:fillViewport="true"
+              android:background="@color/background">
+
+              <FrameLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+
+                  <!-- شاشة الأسئلة -->
+                  <LinearLayout
+                      android:id="@+id/questionLayout"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="vertical"
+                      android:padding="20dp">
+
+                      <TextView
+                          android:id="@+id/progressText"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:textColor="@color/text_soft"
+                          android:textSize="16sp" />
+
+                      <ProgressBar
+                          android:id="@+id/progressBar"
+                          style="?android:attr/progressBarStyleHorizontal"
+                          android:layout_width="match_parent"
+                          android:layout_height="8dp"
+                          android:layout_marginTop="8dp"
+                          android:progressTint="@color/primary" />
+
+                      <com.google.android.material.card.MaterialCardView
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="20dp"
+                          app:cardBackgroundColor="@color/card"
+                          app:cardCornerRadius="16dp"
+                          app:cardElevation="3dp">
+
+                          <TextView
+                              android:id="@+id/questionText"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:minHeight="110dp"
+                              android:gravity="center_vertical"
+                              android:padding="20dp"
+                              android:textColor="@color/text_dark"
+                              android:textSize="22sp"
+                              android:textStyle="bold" />
+                      </com.google.android.material.card.MaterialCardView>
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/option1"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="14dp"
+                          android:minHeight="56dp"
+                          android:textSize="18sp"
+                          app:cornerRadius="14dp" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/option2"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:minHeight="56dp"
+                          android:textSize="18sp"
+                          app:cornerRadius="14dp" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/option3"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:minHeight="56dp"
+                          android:textSize="18sp"
+                          app:cornerRadius="14dp" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/option4"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:minHeight="56dp"
+                          android:textSize="18sp"
+                          app:cornerRadius="14dp" />
+
+                      <TextView
+                          android:id="@+id/feedbackText"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="16dp"
+                          android:gravity="center"
+                          android:textSize="18sp"
+                          android:textStyle="bold" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/nextButton"
+                          android:layout_width="match_parent"
+                          android:layout_height="60dp"
+                          android:layout_marginTop="12dp"
+                          android:text="@string/next"
+                          android:textSize="18sp"
+                          android:visibility="invisible"
+                          app:cornerRadius="14dp" />
+                  </LinearLayout>
+
+                  <!-- شاشة النتيجة -->
+                  <LinearLayout
+                      android:id="@+id/resultLayout"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="vertical"
+                      android:gravity="center_horizontal"
+                      android:padding="28dp"
+                      android:visibility="gone">
+
+                      <TextView
+                          android:id="@+id/resultEmoji"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="40dp"
+                          android:textSize="80sp" />
+
+                      <TextView
+                          android:id="@+id/resultScore"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="16dp"
+                          android:textColor="@color/primary_dark"
+                          android:textSize="32sp"
+                          android:textStyle="bold" />
+
+                      <TextView
+                          android:id="@+id/resultMessage"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:gravity="center"
+                          android:textColor="@color/text_soft"
+                          android:textSize="18sp" />
+
+                      <TextView
+                          android:id="@+id/resultBest"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:textColor="@color/text_dark"
+                          android:textSize="16sp" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/playAgainButton"
+                          android:layout_width="match_parent"
+                          android:layout_height="60dp"
+                          android:layout_marginTop="36dp"
+                          android:text="@string/play_again"
+                          android:textSize="18sp"
+                          app:cornerRadius="14dp" />
+
+                      <com.google.android.material.button.MaterialButton
+                          android:id="@+id/homeButton"
+                          style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                          android:layout_width="match_parent"
+                          android:layout_height="60dp"
+                          android:layout_marginTop="10dp"
+                          android:text="@string/back_home"
+                          android:textSize="18sp"
+                          app:cornerRadius="14dp" />
+                  </LinearLayout>
+              </FrameLayout>
+          </ScrollView>
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/res/values/colors.xml')"
+          cat > 'app/src/main/res/values/colors.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="primary">#00796B</color>
+              <color name="primary_dark">#004D40</color>
+              <color name="background">#F4F8F7</color>
+              <color name="card">#FFFFFF</color>
+              <color name="text_dark">#1B2B29</color>
+              <color name="text_soft">#5B6B69</color>
+              <color name="correct">#2E7D32</color>
+              <color name="wrong">#C62828</color>
+              <color name="white">#FFFFFF</color>
+          </resources>
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/res/values/strings.xml')"
+          cat > 'app/src/main/res/values/strings.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">اختبر معلوماتك</string>
+              <string name="home_title">اختبر معلوماتك</string>
+              <string name="home_subtitle">أسئلة ثقافة عامة، اختر الإجابة الصحيحة وتحدَّ نفسك!</string>
+              <string name="start_quiz">ابدأ الاختبار</string>
+              <string name="next">السؤال التالي</string>
+              <string name="finish">عرض النتيجة</string>
+              <string name="play_again">إعادة الاختبار</string>
+              <string name="back_home">الصفحة الرئيسية</string>
+          </resources>
+          QUIZEOF
+          mkdir -p "$(dirname 'app/src/main/res/values/themes.xml')"
+          cat > 'app/src/main/res/values/themes.xml' <<'QUIZEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.QuizApp" parent="Theme.MaterialComponents.Light.NoActionBar">
+                  <item name="colorPrimary">@color/primary</item>
+                  <item name="colorPrimaryDark">@color/primary_dark</item>
+                  <item name="colorOnPrimary">@color/white</item>
+                  <item name="colorSecondary">@color/primary</item>
+                  <item name="android:windowBackground">@color/background</item>
+                  <item name="android:statusBarColor">@color/primary_dark</item>
+              </style>
+          </resources>
+          QUIZEOF
+          mkdir -p "$(dirname 'build.gradle.kts')"
+          cat > 'build.gradle.kts' <<'QUIZEOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          QUIZEOF
+          mkdir -p "$(dirname 'gradle.properties')"
+          cat > 'gradle.properties' <<'QUIZEOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          QUIZEOF
+          mkdir -p "$(dirname 'settings.gradle.kts')"
+          cat > 'settings.gradle.kts' <<'QUIZEOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "QuizApp"
+          include(":app")
+          QUIZEOF
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuizApp-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
